@@ -1,0 +1,55 @@
+/**
+ * POST /api/rounds/:id/reveal
+ * Reveals the serverSeed after round is complete
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/db';
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    
+    const round = await prisma.round.findUnique({
+      where: { id },
+    });
+    
+    if (!round) {
+      return NextResponse.json(
+        { error: 'Round not found' },
+        { status: 404 }
+      );
+    }
+    
+    if (round.status !== 'STARTED') {
+      return NextResponse.json(
+        { error: 'Round must be started before revealing' },
+        { status: 400 }
+      );
+    }
+    
+    const updatedRound = await prisma.round.update({
+      where: { id },
+      data: {
+        status: 'REVEALED',
+        revealedAt: new Date(),
+      },
+    });
+    
+    return NextResponse.json({
+      roundId: updatedRound.id,
+      serverSeed: updatedRound.serverSeed,
+      nonce: updatedRound.nonce,
+      commitHex: updatedRound.commitHex,
+    });
+  } catch (error) {
+    console.error('Error revealing round:', error);
+    return NextResponse.json(
+      { error: 'Failed to reveal round' },
+      { status: 500 }
+    );
+  }
+}
